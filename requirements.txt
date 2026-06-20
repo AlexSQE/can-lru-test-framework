@@ -1,0 +1,6 @@
+python-can>=4.4,<5
+cantools>=39,<40
+pytest>=8,<9
+pandas>=2.2,<3
+matplotlib>=3.9,<4
+pytest-html>=4,<5
