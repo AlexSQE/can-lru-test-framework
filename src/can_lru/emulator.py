@@ -6,6 +6,7 @@ just like a real unit would.
 
 import threading
 import time
+import warnings
 from pathlib import Path
 
 import can
@@ -16,6 +17,17 @@ DBC_PATH = Path(__file__).parent.parent.parent / "dbc" / "bmu.dbc"
 
 
 class BMUEmulator:
+    """Emulates a BMU (Battery Management Unit) on a virtual CAN bus.
+
+    Runs a background thread that periodically publishes BMU_Status
+    frames, like a real device would. Public attributes such as
+    pack_voltage and soc represent the device state and can be modified
+    by tests to simulate operating conditions.
+
+    Note: multiple state fields are not updated atomically as a group,
+    so a frame may capture a partially updated state. A lock can be added
+    if consistent multi-field updates become necessary.
+    """
     def __init__(self, channel: str = "test", period_s: float = 0.1):
         if period_s <= 0:
             raise ValueError("period_s must be positive.")
@@ -54,17 +66,24 @@ class BMUEmulator:
         self._thread.start()
 
     def stop(self):
-        """Stop the thread, then disconnect from the bus.
-
-        Order matters: stop the thread FIRST, close the bus SECOND,
-        otherwise the thread may write to an already-closed bus.
-        """
+        """Stop the thread, then disconnect from the bus."""
         self._stop_event.set()
+
         if self._thread is not None:
-            # EN: join — wait until the thread actually finishes (max 2 s)
             self._thread.join(timeout=2.0)
+
+            if self._thread.is_alive():
+                warnings.warn(
+                    "Emulator thread did not stop within timeout.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+            else:
+                self._thread = None
+
         if self._bus is not None:
             self._bus.shutdown()
+            self._bus = None
 
     def _run(self):
         """Thread body: send BMU_Status on an absolute time grid.
