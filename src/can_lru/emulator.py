@@ -1,8 +1,10 @@
-"""BMU emulator: pretends to be a real device on the CAN bus.
+"""BMU emulator that represents an independent DUT on the CAN bus.
 
-Runs in a separate thread and periodically sends BMU_Status,
-just like a real unit would.
+The emulator runs in a background thread and periodically publishes
+BMU_Status frames, similar to a real embedded device.
 """
+
+from __future__ import annotations
 
 import threading
 import time
@@ -12,7 +14,7 @@ from pathlib import Path
 import can
 import cantools
 
-# EN: Path to the DBC file: three levels up from this file, then dbc/bmu.dbc
+# Path to the DBC file: three levels up from this file, then dbc/bmu.dbc
 DBC_PATH = Path(__file__).parent.parent.parent / "dbc" / "bmu.dbc"
 
 
@@ -28,44 +30,46 @@ class BMUEmulator:
     so a frame may capture a partially updated state. A lock can be added
     if consistent multi-field updates become necessary.
     """
-    def __init__(self, channel: str = "test", period_s: float = 0.1):
+    def __init__(self, channel: str = "test", period_s: float = 0.1) -> None:
         if period_s <= 0:
             raise ValueError("period_s must be positive.")
 
         self._channel = channel
-        # EN: heartbeat period, 0.1 s = 100 ms
+        # heartbeat period, 0.1 s = 100 ms
         self._period_s = period_s
         self._db = cantools.database.load_file(DBC_PATH)
         self._status_msg = self._db.get_message_by_name("BMU_Status")
 
-        # EN: bus and thread are created in start(), not here
-        self._bus = None
-        self._thread = None
-        # EN: thread-safe "stop" flag for the worker thread
+        # bus and thread are created in start(), not here
+        self._bus: can.BusABC | None = None
+        self._thread: threading.Thread | None = None
+        # thread-safe "stop" flag for the worker thread
         self._stop_event = threading.Event()
         self._heartbeat_counter = 0
 
-        # EN: "device state" — what the BMU publishes on the bus.
-        # EN: Public attributes: tests will modify them to simulate conditions.
+        # "device state" — what the BMU publishes on the bus.
+        # Public attributes: tests will modify them to simulate conditions.
         self.pack_voltage = 400.0
         self.pack_current = -25.5
         self.soc = 80.0
         self.fault_code = 0
         self.heartbeat_enabled = True  # tests set False to simulate silent DUT
 
-    def start(self):
+    def start(self) -> None:
         """Connect to the bus and start the transmitter thread."""
         if self._thread is not None and self._thread.is_alive():
             raise RuntimeError("Emulator is already running.")
 
         self._bus = can.Bus(interface="virtual", channel=self._channel)
         self._stop_event.clear()
-        # EN: target=self._run — pass the function itself, no parentheses!
-        # EN: daemon=True — thread dies with the main program, won't hang
-        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread = threading.Thread(
+            target=self._run,
+            daemon=True,
+            name="bmu-emulator",
+        )
         self._thread.start()
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the thread, then disconnect from the bus."""
         self._stop_event.set()
 
@@ -85,7 +89,7 @@ class BMUEmulator:
             self._bus.shutdown()
             self._bus = None
 
-    def _run(self):
+    def _run(self) -> None:
         """Thread body: send BMU_Status on an absolute time grid.
 
         Scheduling from absolute time avoids cumulative drift:
@@ -100,8 +104,8 @@ class BMUEmulator:
             if delay > 0:
                 self._stop_event.wait(delay)
 
-    def _send_status(self):
-        # EN: encode physical values into 8 raw bytes per the DBC
+    def _send_status(self) -> None:
+        # encode physical values into 8 raw bytes per the DBC
         data = self._status_msg.encode({
             "pack_voltage": self.pack_voltage,
             "pack_current": self.pack_current,
@@ -115,5 +119,5 @@ class BMUEmulator:
             is_extended_id=False,
         )
         self._bus.send(msg)
-        # EN: counter wraps 0..255, like in real devices
+        # counter wraps 0..255, like in real devices
         self._heartbeat_counter = (self._heartbeat_counter + 1) % 256
