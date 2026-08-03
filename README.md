@@ -8,7 +8,10 @@ emulated on a virtual CAN bus.
 
 The architecture is hardware-in-the-loop (HIL) ready: tests interact with
 the DUT only through the CAN bus, so switching from the emulator to real
-hardware requires only a bus configuration change.
+hardware requires only a bus configuration change. The project mirrors,
+at small scale, the architecture of a manufacturing test station: a DUT
+on a bus, a test executive, and a data pipeline from raw traffic to a
+verification report.
 
 **Stack:** Python 3.12, python-can, cantools (DBC), pytest, pandas, matplotlib
 

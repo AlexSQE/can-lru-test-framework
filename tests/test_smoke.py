@@ -2,8 +2,8 @@ import can
 
 
 def test_virtual_bus_loopback():
-    """Smoke test: сообщение, отправленное узлом TESTER,
-    получает узел DUT на той же виртуальной шине."""
+    """Smoke test: a frame sent by the TESTER node is received
+    by the DUT node on the same virtual bus."""
     with can.Bus(interface="virtual", channel="test") as tester, \
          can.Bus(interface="virtual", channel="test") as dut:
 
