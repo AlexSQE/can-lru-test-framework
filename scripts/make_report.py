@@ -1,45 +1,115 @@
-"""Analyse the recorded CAN log and build an HTML report with a plot."""
+"""Analyse the recorded CAN log and build an HTML report with plots."""
 
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")  # headless backend: works in CI without a display
+
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import pandas as pd
 
+
 LOG_PATH = Path(__file__).parent.parent / "logs" / "bmu_log.csv"
-REPORTS = Path(__file__).parent.parent / "reports"
+REPORTS_DIR = Path(__file__).parent.parent / "reports"
+
+REQUIRED_COLUMNS = {
+    "timestamp",
+    "pack_voltage",
+    "pack_current",
+    "soc",
+}
+
+
+if not LOG_PATH.exists():
+    raise FileNotFoundError(f"CAN log not found: {LOG_PATH}")
+
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 df = pd.read_csv(LOG_PATH)
-df["interval_ms"] = df["timestamp"].diff() * 1000
 
+if df.empty:
+    raise ValueError("CAN log is empty.")
+
+missing_columns = REQUIRED_COLUMNS - set(df.columns)
+
+if missing_columns:
+    raise ValueError(
+        f"Missing required columns: {sorted(missing_columns)}"
+    )
+
+df = df.sort_values("timestamp").reset_index(drop=True)
+
+# Heartbeat interval must be computed per CAN ID: mixing frame types
+# (e.g. BMU_Status and BMU_Temperature) would corrupt the metric.
+BMU_STATUS_ID = 256
+status_df = df[df["arbitration_id"] == BMU_STATUS_ID].copy()
+status_df["interval_ms"] = status_df["timestamp"].diff() * 1000
+
+signal_columns = ["pack_voltage", "pack_current", "soc"]
 stats = pd.DataFrame({
-    "mean": df[["pack_voltage", "pack_current", "soc", "interval_ms"]].mean(),
-    "min": df[["pack_voltage", "pack_current", "soc", "interval_ms"]].min(),
-    "max": df[["pack_voltage", "pack_current", "soc", "interval_ms"]].max(),
-    "std": df[["pack_voltage", "pack_current", "soc", "interval_ms"]].std(),
+    "mean": df[signal_columns].mean(),
+    "min": df[signal_columns].min(),
+    "max": df[signal_columns].max(),
+    "std": df[signal_columns].std(),
 }).round(3)
 
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6))
+interval_stats = status_df["interval_ms"].agg(["mean", "min", "max", "std"]).round(3)
+stats.loc["heartbeat_interval_ms"] = interval_stats
+
 elapsed = df["timestamp"] - df["timestamp"].iloc[0]
+
+fig, (ax1, ax2) = plt.subplots(
+    2,
+    1,
+    figsize=(10, 6),
+)
+
 ax1.plot(elapsed, df["pack_voltage"])
-ax1.set_ylabel("Pack voltage, V")
-ax1.set_xlabel("Time, s")
 ax1.set_title("BMU telemetry")
-ax2.hist(df["interval_ms"].dropna(), bins=20)
-ax2.set_xlabel("Heartbeat interval, ms")
+ax1.set_xlabel("Time, s")
+ax1.set_ylabel("Pack voltage, V")
+ax1.grid(True)
+
+ax2.hist(
+    status_df["interval_ms"].dropna(),
+    bins=20,
+)
+ax2.set_xlabel("Heartbeat interval (BMU_Status), ms")
+
 ax2.set_ylabel("Frames")
+
+ax2.grid(True)
+
 fig.tight_layout()
-fig.savefig(REPORTS / "telemetry.png", dpi=120)
 
-html = f"""<html><head><title>BMU Log Report</title></head><body>
-<h1>BMU CAN Log Report</h1>
-<p>Frames analysed: {len(df)}</p>
-<h2>Signal statistics</h2>
-{stats.to_html()}
-<h2>Plots</h2>
-<img src="telemetry.png" width="800">
-</body></html>"""
-(REPORTS / "report.html").write_text(html)
+plot_path = REPORTS_DIR / "telemetry.png"
+fig.savefig(plot_path, dpi=120)
+plt.close(fig)
 
-print(f"Report -> {REPORTS / 'report.html'}")
+html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>BMU Log Report</title>
+</head>
+<body>
+    <h1>BMU CAN Log Report</h1>
+
+    <p>Frames analysed: {len(df)}</p>
+
+    <h2>Signal statistics</h2>
+    {stats.to_html()}
+
+    <h2>Plots</h2>
+    <img src="telemetry.png"
+         width="800"
+         alt="BMU telemetry plots">
+</body>
+</html>
+"""
+
+report_path = REPORTS_DIR / "report.html"
+report_path.write_text(html, encoding="utf-8")
+
+print(f"Report -> {report_path}")
