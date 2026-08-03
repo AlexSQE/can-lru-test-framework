@@ -16,17 +16,23 @@ def db():
 
 
 @pytest.fixture
-def emulator():
+def emulator(listener):
     """Running BMU emulator; stopped automatically after the test."""
     emu = BMUEmulator(channel=CHANNEL)
     emu.start()
-    yield emu
-    emu.stop()
+
+    try:
+        yield emu
+    finally:
+        emu.stop()
 
 
 @pytest.fixture
 def listener():
     """Test-equipment node on the same virtual bus."""
     bus = can.Bus(interface="virtual", channel=CHANNEL)
-    yield bus
-    bus.shutdown()
+
+    try:
+        yield bus
+    finally:
+        bus.shutdown()

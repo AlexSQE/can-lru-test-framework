@@ -6,12 +6,16 @@ import time
 from can_lru.bus_utils import recv_status
 
 
-@pytest.mark.parametrize("signal_name", [
-    "pack_voltage",
-    "pack_current",
-    "soc",
-    "fault_code",
-])
+@pytest.mark.parametrize(
+    "signal_name",
+    [
+        "pack_voltage",
+        "pack_current",
+        "soc",
+        "fault_code",
+        "heartbeat_counter",
+    ],
+)
 def test_signal_within_dbc_limits(emulator, listener, db, signal_name):
     """Each published signal respects min/max from the DBC."""
     signals, _ = recv_status(listener, db)
@@ -19,6 +23,8 @@ def test_signal_within_dbc_limits(emulator, listener, db, signal_name):
 
     sig_def = db.get_message_by_name("BMU_Status").get_signal_by_name(signal_name)
     value = signals[signal_name]
+    assert sig_def.minimum is not None
+    assert sig_def.maximum is not None
     assert sig_def.minimum <= value <= sig_def.maximum, (
         f"{signal_name}={value} outside [{sig_def.minimum}, {sig_def.maximum}]"
     )

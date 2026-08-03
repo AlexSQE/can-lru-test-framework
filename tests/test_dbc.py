@@ -1,7 +1,9 @@
 """DBC sanity tests: file parses, encode/decode roundtrip works."""
 
-import cantools
 from pathlib import Path
+import pytest
+
+import cantools
 
 DBC_PATH = Path(__file__).parent.parent / "dbc" / "bmu.dbc"
 
@@ -13,7 +15,7 @@ def test_dbc_loads():
 
 
 def test_encode_decode_roundtrip():
-    """Physical values -> raw bytes -> physical values, unchanged."""
+    """Physical values survive a DBC encode/decode roundtrip."""
     db = cantools.database.load_file(DBC_PATH)
     msg = db.get_message_by_name("BMU_Status")
 
@@ -25,9 +27,12 @@ def test_encode_decode_roundtrip():
         "heartbeat_counter": 42,
     }
 
-    raw_bytes = msg.encode(values)   # physical -> 8 bytes
-    decoded = msg.decode(raw_bytes)  # 8 bytes -> physical
+    raw_bytes = msg.encode(values)
+    decoded = msg.decode(raw_bytes)
 
-    assert decoded["soc"] == 80.0
-    assert decoded["pack_voltage"] == 400.0
-    assert decoded["heartbeat_counter"] == 42
+    assert decoded["pack_voltage"] == pytest.approx(values["pack_voltage"])
+    assert decoded["pack_current"] == pytest.approx(values["pack_current"])
+    assert decoded["soc"] == pytest.approx(values["soc"])
+
+    assert decoded["fault_code"] == values["fault_code"]
+    assert decoded["heartbeat_counter"] == values["heartbeat_counter"]

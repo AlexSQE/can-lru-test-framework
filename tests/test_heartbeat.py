@@ -41,8 +41,8 @@ def test_heartbeat_counter_increments(emulator, listener, db):
 def test_loss_of_heartbeat_detected(emulator, listener, db):
     """Negative case: silent DUT produces no frames on the bus."""
     emulator.heartbeat_enabled = False
-    time.sleep(0.15)          # let in-flight frames drain
+    time.sleep(0.15)          # allow any in-progress transmission to complete
     while listener.recv(timeout=0.05) is not None:
-        pass                  # flush the queue
+        pass                  # drain queued frames
     signals, _ = recv_status(listener, db, timeout=0.4)
     assert signals is None, "DUT kept transmitting after heartbeat disabled"
