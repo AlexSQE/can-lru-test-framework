@@ -34,7 +34,7 @@ pytest tests  <──── virtual CAN bus ────>  BMU emulator (thread)
 
 ## What is Verified
 
-- Heartbeat presence and timing (100 ms ± 20 ms)
+- Heartbeat timing: mean period 100 ms ± 10 ms, jitter within ±20 ms
 - Heartbeat counter continuity
 - DBC-defined signal limits through parameterized tests
 - Telemetry reflects changes to the emulated device state
