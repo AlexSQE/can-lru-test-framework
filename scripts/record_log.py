@@ -1,8 +1,8 @@
 """Record decoded BMU traffic to a CSV log for offline analysis.
 
-Frames are streamed to disk as they arrive instead of being buffered
-in memory: this scales to long recordings and preserves data if the
-recording is interrupted.
+Frames are written incrementally instead of being accumulated in memory.
+This supports long recordings and reduces data loss if recording stops
+unexpectedly.
 """
 
 import csv
@@ -52,7 +52,7 @@ with open(LOG_PATH, "w", newline="", encoding="utf-8") as f:
             decoded["timestamp"] = msg.timestamp
             decoded["arbitration_id"] = msg.arbitration_id
             decoded["raw_data"] = msg.data.hex()
-            writer.writerow(decoded)   # straight to disk, no buffering
+            writer.writerow(decoded)   # write each frame without accumulating rows in memory
             frames += 1
     finally:
         emulator.stop()

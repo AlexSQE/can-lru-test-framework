@@ -6,8 +6,11 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import cantools
 import matplotlib.pyplot as plt
 import pandas as pd
+
+from can_lru.emulator import DBC_PATH
 
 
 LOG_PATH = Path(__file__).parent.parent / "logs" / "bmu_log.csv"
@@ -15,6 +18,7 @@ REPORTS_DIR = Path(__file__).parent.parent / "reports"
 
 REQUIRED_COLUMNS = {
     "timestamp",
+    "arbitration_id",
     "pack_voltage",
     "pack_current",
     "soc",
@@ -40,24 +44,51 @@ if missing_columns:
 
 df = df.sort_values("timestamp").reset_index(drop=True)
 
-# Heartbeat interval must be computed per CAN ID: mixing frame types
-# (e.g. BMU_Status and BMU_Temperature) would corrupt the metric.
-BMU_STATUS_ID = 256
-status_df = df[df["arbitration_id"] == BMU_STATUS_ID].copy()
-status_df["interval_ms"] = status_df["timestamp"].diff() * 1000
+db = cantools.database.load_file(DBC_PATH)
+bmu_status_id = db.get_message_by_name("BMU_Status").frame_id
 
-signal_columns = ["pack_voltage", "pack_current", "soc"]
+# Heartbeat intervals must be calculated only between frames of the
+# same message type. Mixed CAN traffic would corrupt the metric.
+status_df = df[df["arbitration_id"] == bmu_status_id].copy()
+
+if status_df.empty:
+    raise ValueError("No BMU_Status frames found in the CAN log.")
+
+if len(status_df) < 2:
+    raise ValueError(
+        "At least two BMU_Status frames are required "
+        "to calculate heartbeat intervals."
+    )
+
+status_df["interval_ms"] = (
+    status_df["timestamp"].diff() * 1000
+)
+
+signal_columns = [
+    "pack_voltage",
+    "pack_current",
+    "soc",
+]
+
 stats = pd.DataFrame({
-    "mean": df[signal_columns].mean(),
-    "min": df[signal_columns].min(),
-    "max": df[signal_columns].max(),
-    "std": df[signal_columns].std(),
+    "mean": status_df[signal_columns].mean(),
+    "min": status_df[signal_columns].min(),
+    "max": status_df[signal_columns].max(),
+    "std": status_df[signal_columns].std(),
 }).round(3)
 
-interval_stats = status_df["interval_ms"].agg(["mean", "min", "max", "std"]).round(3)
+interval_stats = (
+    status_df["interval_ms"]
+    .agg(["mean", "min", "max", "std"])
+    .round(3)
+)
+
 stats.loc["heartbeat_interval_ms"] = interval_stats
 
-elapsed = df["timestamp"] - df["timestamp"].iloc[0]
+elapsed = (
+    status_df["timestamp"]
+    - status_df["timestamp"].iloc[0]
+)
 
 fig, (ax1, ax2) = plt.subplots(
     2,
@@ -65,7 +96,7 @@ fig, (ax1, ax2) = plt.subplots(
     figsize=(10, 6),
 )
 
-ax1.plot(elapsed, df["pack_voltage"])
+ax1.plot(elapsed, status_df["pack_voltage"])
 ax1.set_title("BMU telemetry")
 ax1.set_xlabel("Time, s")
 ax1.set_ylabel("Pack voltage, V")
@@ -76,9 +107,7 @@ ax2.hist(
     bins=20,
 )
 ax2.set_xlabel("Heartbeat interval (BMU_Status), ms")
-
 ax2.set_ylabel("Frames")
-
 ax2.grid(True)
 
 fig.tight_layout()
@@ -96,7 +125,8 @@ html = f"""<!DOCTYPE html>
 <body>
     <h1>BMU CAN Log Report</h1>
 
-    <p>Frames analysed: {len(df)}</p>
+    <p>Total frames analysed: {len(df)}</p>
+    <p>BMU_Status frames analysed: {len(status_df)}</p>
 
     <h2>Signal statistics</h2>
     {stats.to_html()}
