@@ -11,7 +11,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install package
-        run: pip install -e .
+        run: pip install -e ".[test]"
       - name: Run tests
         run: pytest -v --html=reports/pytest_report.html --self-contained-html
       - name: Upload test report
