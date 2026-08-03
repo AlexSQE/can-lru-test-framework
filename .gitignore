@@ -10,3 +10,6 @@ reports/*
 
 .DS_Store
 .pytest_cache/
+
+.idea/
+*.egg-info/
