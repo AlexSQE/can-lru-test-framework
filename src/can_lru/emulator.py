@@ -40,6 +40,9 @@ class BMUEmulator:
 
     def start(self):
         """Connect to the bus and start the transmitter thread."""
+        if self._thread is not None and self._thread.is_alive():
+            raise RuntimeError("Emulator is already running.")
+
         self._bus = can.Bus(interface="virtual", channel=self._channel)
         self._stop_event.clear()
         # EN: target=self._run — pass the function itself, no parentheses!
