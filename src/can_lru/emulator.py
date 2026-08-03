@@ -61,11 +61,19 @@ class BMUEmulator:
             self._bus.shutdown()
 
     def _run(self):
-        """Thread body: send BMU_Status every period_s seconds."""
+        """Thread body: send BMU_Status on an absolute time grid.
+
+        Scheduling from absolute time avoids cumulative drift:
+        send duration is absorbed by the sleep, not added to it.
+        """
+        next_send = time.monotonic()
         while not self._stop_event.is_set():
             if self.heartbeat_enabled:
                 self._send_status()
-            time.sleep(self._period_s)
+            next_send += self._period_s
+            delay = next_send - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
 
     def _send_status(self):
         # EN: encode physical values into 8 raw bytes per the DBC
