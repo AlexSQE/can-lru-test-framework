@@ -1,4 +1,9 @@
-"""Record decoded BMU traffic to a CSV log for offline analysis."""
+"""Record decoded BMU traffic to a CSV log for offline analysis.
+
+Frames are streamed to disk as they arrive instead of being buffered
+in memory: this scales to long recordings and preserves data if the
+recording is interrupted.
+"""
 
 import csv
 import time
@@ -12,28 +17,49 @@ from can_lru.emulator import BMUEmulator, DBC_PATH
 DURATION_S = 3.0
 LOG_PATH = Path(__file__).parent.parent / "logs" / "bmu_log.csv"
 
+
+def all_fieldnames(db):
+    """Collect CSV columns from the DBC up front: for streaming we
+    must know the header before the first row is written."""
+    names = ["timestamp", "arbitration_id", "raw_data"]
+    for message in db.messages:
+        for signal in message.signals:
+            if signal.name not in names:
+                names.append(signal.name)
+    return names
+
+
 db = cantools.database.load_file(DBC_PATH)
+
 emulator = BMUEmulator(channel="record")
 listener = can.Bus(interface="virtual", channel="record")
 
-emulator.start()
-rows = []
+LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+frames = 0
 deadline = time.monotonic() + DURATION_S
-try:
-    while time.monotonic() < deadline:
-        msg = listener.recv(timeout=0.2)
-        if msg is None:
-            continue
-        decoded = db.decode_message(msg.arbitration_id, msg.data)
-        decoded["timestamp"] = msg.timestamp
-        rows.append(decoded)
-finally:
-    emulator.stop()
-    listener.shutdown()
 
-with open(LOG_PATH, "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+with open(LOG_PATH, "w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=all_fieldnames(db), restval="")
     writer.writeheader()
-    writer.writerows(rows)
 
-print(f"Recorded {len(rows)} frames -> {LOG_PATH}")
+    emulator.start()
+    try:
+        while time.monotonic() < deadline:
+            msg = listener.recv(timeout=0.2)
+            if msg is None:
+                continue
+            decoded = db.decode_message(msg.arbitration_id, msg.data)
+            decoded["timestamp"] = msg.timestamp
+            decoded["arbitration_id"] = msg.arbitration_id
+            decoded["raw_data"] = msg.data.hex()
+            writer.writerow(decoded)   # straight to disk, no buffering
+            frames += 1
+    finally:
+        emulator.stop()
+        listener.shutdown()
+
+if frames == 0:
+    print("No CAN frames were received.")
+    raise SystemExit(1)
+
+print(f"Recorded {frames} frames -> {LOG_PATH}")
