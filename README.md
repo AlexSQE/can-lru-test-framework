@@ -1,6 +1,6 @@
 # CAN LRU Test Framework
 
-![CI](https://github.com/ТВОЙ_ЛОГИН/can-lru-test-framework/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/AlexSQE/can-lru-test-framework/actions/workflows/ci.yml/badge.svg)
 
 Pytest-based verification framework for a simulated CAN LRU — a Battery
 Management Unit emulated on a virtual CAN bus. Demonstrates a
@@ -38,6 +38,8 @@ one-line bus configuration change.
 
     python scripts/record_log.py     # record 3 s of bus traffic
     python scripts/make_report.py    # pandas stats + plots -> reports/report.html
+    
+    ![Sample report](docs/report_screenshot.png)
 
 ## Roadmap
 
