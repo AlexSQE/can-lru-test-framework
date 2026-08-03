@@ -9,10 +9,23 @@ def recv_status(listener, db, timeout=1.0):
     Returns (decoded_signals, timestamp) or (None, None) on timeout.
     Frames with other arbitration IDs are skipped.
     """
-    status_id = db.get_message_by_name("BMU_Status").frame_id
+    status_message = db.get_message_by_name("BMU_Status")
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        msg = listener.recv(timeout=0.2)
-        if msg is not None and msg.arbitration_id == status_id:
-            return db.decode_message(msg.arbitration_id, msg.data), msg.timestamp
-    return None, None
+
+    while True:
+        remaining = deadline - time.monotonic()
+
+        if remaining <= 0:
+            return None, None
+
+        msg = listener.recv(timeout=min(0.2, remaining))
+
+        if msg is None:
+            continue
+
+        if msg.arbitration_id != status_message.frame_id:
+            continue
+
+        decoded = status_message.decode(msg.data)
+
+        return decoded, msg.timestamp
