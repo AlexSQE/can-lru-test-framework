@@ -1,0 +1,18 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: BMU TESTER
+
+BO_ 256 BMU_Status: 8 BMU
+ SG_ pack_voltage : 0|16@1+ (0.01,0) [0|655.35] "V" TESTER
+ SG_ pack_current : 16|16@1- (0.1,-1000) [-1000|5553.5] "A" TESTER
+ SG_ soc : 32|8@1+ (0.5,0) [0|100] "%" TESTER
+ SG_ fault_code : 40|8@1+ (1,0) [0|255] "" TESTER
+ SG_ heartbeat_counter : 48|8@1+ (1,0) [0|255] "" TESTER
+
+BO_ 512 BMU_Temperature: 4 BMU
+ SG_ temp_cell_max : 0|16@1- (0.1,-40) [-40|215] "degC" TESTER
+ SG_ temp_cell_min : 16|16@1- (0.1,-40) [-40|215] "degC" TESTER
