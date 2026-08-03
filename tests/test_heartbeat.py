@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-TOLERANCE_S = 0.05  # +/- 50 ms
+TOLERANCE_S = 0.02  # +/- 20 ms
 
 
 from can_lru.bus_utils import recv_status
