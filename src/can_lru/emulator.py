@@ -17,6 +17,9 @@ DBC_PATH = Path(__file__).parent.parent.parent / "dbc" / "bmu.dbc"
 
 class BMUEmulator:
     def __init__(self, channel: str = "test", period_s: float = 0.1):
+        if period_s <= 0:
+            raise ValueError("period_s must be positive.")
+
         self._channel = channel
         # EN: heartbeat period, 0.1 s = 100 ms
         self._period_s = period_s
@@ -76,7 +79,7 @@ class BMUEmulator:
             next_send += self._period_s
             delay = next_send - time.monotonic()
             if delay > 0:
-                time.sleep(delay)
+                self._stop_event.wait(delay)
 
     def _send_status(self):
         # EN: encode physical values into 8 raw bytes per the DBC
