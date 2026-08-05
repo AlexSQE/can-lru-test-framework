@@ -12,7 +12,7 @@ from pathlib import Path
 import can
 import cantools
 
-from can_lru.emulator import BMUEmulator, DBC_PATH
+from can_lru.emulator import DBC_PATH, BMUEmulator
 
 DURATION_S = 3.0
 LOG_PATH = Path(__file__).parent.parent / "logs" / "bmu_log.csv"
@@ -52,7 +52,9 @@ with open(LOG_PATH, "w", newline="", encoding="utf-8") as f:
             decoded["timestamp"] = msg.timestamp
             decoded["arbitration_id"] = msg.arbitration_id
             decoded["raw_data"] = msg.data.hex()
-            writer.writerow(decoded)   # write each frame without accumulating rows in memory
+            writer.writerow(
+                decoded
+            )  # write each frame without accumulating rows in memory
             frames += 1
     finally:
         emulator.stop()

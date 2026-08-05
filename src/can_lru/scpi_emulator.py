@@ -27,7 +27,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-
+from typing import Self
 
 logger = logging.getLogger(__name__)
 
@@ -95,11 +95,11 @@ class ScpiInstrumentEmulator:
     """
 
     def __init__(
-            self,
-            host: str = "127.0.0.1",
-            port: int = 0,
-            *,
-            state: ScpiInstrumentState | None = None,
+        self,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        *,
+        state: ScpiInstrumentState | None = None,
     ) -> None:
         if not host:
             raise ValueError("host must not be empty")
@@ -164,9 +164,9 @@ class ScpiInstrumentEmulator:
         logger.info("SCPI emulator stopped")
 
     async def _handle_client(
-            self,
-            reader: asyncio.StreamReader,
-            writer: asyncio.StreamWriter,
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
     ) -> None:
         """Handle one TCP client connection."""
 
@@ -204,9 +204,7 @@ class ScpiInstrumentEmulator:
                 response = self.execute(command)
 
                 if response is not None:
-                    writer.write(
-                        f"{response}\n".encode("ascii")
-                    )
+                    writer.write(f"{response}\n".encode("ascii"))
                     await writer.drain()
 
                     logger.debug(
@@ -260,9 +258,7 @@ class ScpiInstrumentEmulator:
         with SYST:ERR?.
         """
 
-        normalized = " ".join(
-            command.strip().upper().split()
-        )
+        normalized = " ".join(command.strip().upper().split())
 
         try:
             return self._execute_validated(normalized)
@@ -335,9 +331,7 @@ class ScpiInstrumentEmulator:
 
             return '0,"No error"'
 
-        raise ScpiCommandError(
-            f"Undefined header: {command}"
-        )
+        raise ScpiCommandError(f"Undefined header: {command}")
 
     @staticmethod
     def _parse_float_argument(
@@ -350,20 +344,16 @@ class ScpiInstrumentEmulator:
         raw_value = command.removeprefix(prefix).strip()
 
         if not raw_value:
-            raise ScpiCommandError(
-                f"Missing value for {prefix.strip()}"
-            )
+            raise ScpiCommandError(f"Missing value for {prefix.strip()}")
 
         try:
             return float(raw_value)
         except ValueError as exc:
-            raise ScpiCommandError(
-                f"Invalid numeric value: {raw_value}"
-            ) from exc
+            raise ScpiCommandError(f"Invalid numeric value: {raw_value}") from exc
 
     async def __aenter__(
         self,
-    ) -> ScpiInstrumentEmulator:
+    ) -> Self:
         await self.start()
         return self
 
@@ -387,12 +377,7 @@ async def main() -> None:
 
     logging.basicConfig(
         level=logging.INFO,
-        format=(
-            "%(asctime)s "
-            "%(levelname)s "
-            "%(name)s: "
-            "%(message)s"
-        ),
+        format=("%(asctime)s %(levelname)s %(name)s: %(message)s"),
     )
 
     emulator = ScpiInstrumentEmulator(

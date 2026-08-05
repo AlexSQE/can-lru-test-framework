@@ -30,6 +30,7 @@ class BMUEmulator:
     so a frame may capture a partially updated state. A lock can be added
     if consistent multi-field updates become necessary.
     """
+
     def __init__(self, channel: str = "test", period_s: float = 0.1) -> None:
         if period_s <= 0:
             raise ValueError("period_s must be positive.")
@@ -106,13 +107,15 @@ class BMUEmulator:
 
     def _send_status(self) -> None:
         # encode physical values into 8 raw bytes per the DBC
-        data = self._status_msg.encode({
-            "pack_voltage": self.pack_voltage,
-            "pack_current": self.pack_current,
-            "soc": self.soc,
-            "fault_code": self.fault_code,
-            "heartbeat_counter": self._heartbeat_counter,
-        })
+        data = self._status_msg.encode(
+            {
+                "pack_voltage": self.pack_voltage,
+                "pack_current": self.pack_current,
+                "soc": self.soc,
+                "fault_code": self.fault_code,
+                "heartbeat_counter": self._heartbeat_counter,
+            }
+        )
         msg = can.Message(
             arbitration_id=self._status_msg.frame_id,
             data=data,

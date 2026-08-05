@@ -7,7 +7,6 @@ import pytest
 from can_lru.scpi_emulator import ScpiInstrumentEmulator
 
 
-
 @pytest.mark.asyncio
 async def test_invalid_setter_does_not_desynchronize_responses() -> None:
     async with ScpiInstrumentEmulator() as emulator:

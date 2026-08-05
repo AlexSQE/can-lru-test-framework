@@ -1,9 +1,9 @@
 """DBC sanity tests: file parses, encode/decode roundtrip works."""
 
 from pathlib import Path
-import pytest
 
 import cantools
+import pytest
 
 DBC_PATH = Path(__file__).parent.parent / "dbc" / "bmu.dbc"
 

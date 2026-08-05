@@ -1,14 +1,12 @@
 """Heartbeat verification: presence, period, counter behaviour."""
 
 import time
-
-import pytest
+from itertools import pairwise
 
 from can_lru.bus_utils import recv_status
 
-
-TOLERANCE_S = 0.02          # per-interval jitter tolerance
-MEAN_TOLERANCE_S = 0.01     # systematic drift tolerance
+TOLERANCE_S = 0.01  # per-interval jitter tolerance
+MEAN_TOLERANCE_S = 0.01  # systematic drift tolerance
 EXPECTED_PERIOD_S = 0.1
 SAMPLE_COUNT = 20
 
@@ -33,16 +31,10 @@ def test_heartbeat_period(emulator, listener, db):
 
         timestamps.append(timestamp)
 
-    intervals = [
-        current - previous
-        for previous, current in zip(timestamps, timestamps[1:])
-    ]
+    intervals = [current - previous for previous, current in pairwise(timestamps)]
 
     average = sum(intervals) / len(intervals)
-    rounded_intervals = [
-        round(interval, 3)
-        for interval in intervals
-    ]
+    rounded_intervals = [round(interval, 3) for interval in intervals]
 
     assert abs(average - EXPECTED_PERIOD_S) <= MEAN_TOLERANCE_S, (
         f"Average period {average:.3f}s, "
@@ -87,6 +79,4 @@ def test_loss_of_heartbeat_detected(emulator, listener, db):
 
     signals, _ = recv_status(listener, db, timeout=0.4)
 
-    assert signals is None, (
-        "DUT kept transmitting after heartbeat was disabled"
-    )
+    assert signals is None, "DUT kept transmitting after heartbeat was disabled"

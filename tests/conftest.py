@@ -4,7 +4,7 @@ import can
 import cantools
 import pytest
 
-from can_lru.emulator import BMUEmulator, DBC_PATH
+from can_lru.emulator import DBC_PATH, BMUEmulator
 
 CHANNEL = "pytest-bus"
 

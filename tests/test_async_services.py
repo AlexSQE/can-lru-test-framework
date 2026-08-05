@@ -41,20 +41,11 @@ async def test_can_and_scpi_communication_run_concurrently(
     assert result.instrument_sample_count >= 3
 
     # Verify that real CAN payloads were collected.
-    assert all(
-        sample.arbitration_id >= 0
-        for sample in result.can_messages
-    )
-    assert all(
-        len(sample.data) > 0
-        for sample in result.can_messages
-    )
+    assert all(sample.arbitration_id >= 0 for sample in result.can_messages)
+    assert all(len(sample.data) > 0 for sample in result.can_messages)
 
     # The default voltage in ScpiInstrumentState is 12.0 V.
-    assert all(
-        sample.command == "MEAS:VOLT?"
-        for sample in result.instrument_samples
-    )
+    assert all(sample.command == "MEAS:VOLT?" for sample in result.instrument_samples)
     assert all(
         float(sample.response) == pytest.approx(12.0)
         for sample in result.instrument_samples
@@ -84,13 +75,7 @@ async def test_scpi_measurement_reflects_emulator_state(
     assert result.can_message_count >= 2
     assert result.instrument_sample_count >= 2
 
-    measured_voltages = [
-        float(sample.response)
-        for sample in result.instrument_samples
-    ]
+    measured_voltages = [float(sample.response) for sample in result.instrument_samples]
 
     assert measured_voltages
-    assert all(
-        voltage == pytest.approx(13.75)
-        for voltage in measured_voltages
-    )
+    assert all(voltage == pytest.approx(13.75) for voltage in measured_voltages)

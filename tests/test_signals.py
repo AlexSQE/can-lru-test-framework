@@ -1,7 +1,8 @@
 """Signal-level verification: values stay within DBC-defined limits."""
 
-import pytest
 import time
+
+import pytest
 
 from can_lru.bus_utils import recv_status
 

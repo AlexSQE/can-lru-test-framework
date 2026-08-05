@@ -12,7 +12,6 @@ import pandas as pd
 
 from can_lru.emulator import DBC_PATH
 
-
 LOG_PATH = Path(__file__).parent.parent / "logs" / "bmu_log.csv"
 REPORTS_DIR = Path(__file__).parent.parent / "reports"
 
@@ -38,9 +37,7 @@ if df.empty:
 missing_columns = REQUIRED_COLUMNS - set(df.columns)
 
 if missing_columns:
-    raise ValueError(
-        f"Missing required columns: {sorted(missing_columns)}"
-    )
+    raise ValueError(f"Missing required columns: {sorted(missing_columns)}")
 
 df = df.sort_values("timestamp").reset_index(drop=True)
 
@@ -56,13 +53,10 @@ if status_df.empty:
 
 if len(status_df) < 2:
     raise ValueError(
-        "At least two BMU_Status frames are required "
-        "to calculate heartbeat intervals."
+        "At least two BMU_Status frames are required to calculate heartbeat intervals."
     )
 
-status_df["interval_ms"] = (
-    status_df["timestamp"].diff() * 1000
-)
+status_df["interval_ms"] = status_df["timestamp"].diff() * 1000
 
 signal_columns = [
     "pack_voltage",
@@ -70,25 +64,20 @@ signal_columns = [
     "soc",
 ]
 
-stats = pd.DataFrame({
-    "mean": status_df[signal_columns].mean(),
-    "min": status_df[signal_columns].min(),
-    "max": status_df[signal_columns].max(),
-    "std": status_df[signal_columns].std(),
-}).round(3)
+stats = pd.DataFrame(
+    {
+        "mean": status_df[signal_columns].mean(),
+        "min": status_df[signal_columns].min(),
+        "max": status_df[signal_columns].max(),
+        "std": status_df[signal_columns].std(),
+    }
+).round(3)
 
-interval_stats = (
-    status_df["interval_ms"]
-    .agg(["mean", "min", "max", "std"])
-    .round(3)
-)
+interval_stats = status_df["interval_ms"].agg(["mean", "min", "max", "std"]).round(3)
 
 stats.loc["heartbeat_interval_ms"] = interval_stats
 
-elapsed = (
-    status_df["timestamp"]
-    - status_df["timestamp"].iloc[0]
-)
+elapsed = status_df["timestamp"] - status_df["timestamp"].iloc[0]
 
 fig, (ax1, ax2) = plt.subplots(
     2,

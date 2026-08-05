@@ -19,9 +19,9 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from typing import Self
 
 import can
-
 
 logger = logging.getLogger(__name__)
 
@@ -136,8 +136,7 @@ class ScpiTcpClient:
                 )
         except TimeoutError as exc:
             raise ScpiCommunicationError(
-                f"Timed out connecting to SCPI instrument "
-                f"at {self.host}:{self.port}"
+                f"Timed out connecting to SCPI instrument at {self.host}:{self.port}"
             ) from exc
         except OSError as exc:
             raise ScpiCommunicationError(
@@ -188,17 +187,14 @@ class ScpiTcpClient:
 
         if normalized_command.endswith("?"):
             raise ValueError(
-                f"SCPI write command must not be a query: "
-                f"{normalized_command}"
+                f"SCPI write command must not be a query: {normalized_command}"
             )
 
         async with self._command_lock:
             await self.connect()
 
             if self._writer is None:
-                raise ScpiCommunicationError(
-                    "SCPI connection was not initialized"
-                )
+                raise ScpiCommunicationError("SCPI connection was not initialized")
 
             payload = f"{normalized_command}\n".encode("ascii")
 
@@ -211,8 +207,7 @@ class ScpiTcpClient:
             except (ConnectionError, OSError) as exc:
                 await self.close()
                 raise ScpiCommunicationError(
-                    f"SCPI write failed for "
-                    f"{normalized_command!r}: {exc}"
+                    f"SCPI write failed for {normalized_command!r}: {exc}"
                 ) from exc
 
     async def query(self, command: str) -> str:
@@ -229,17 +224,13 @@ class ScpiTcpClient:
             raise ValueError("SCPI command must not be empty")
 
         if not normalized_command.endswith("?"):
-            raise ValueError(
-                f"SCPI query must end with '?': {normalized_command}"
-            )
+            raise ValueError(f"SCPI query must end with '?': {normalized_command}")
 
         async with self._command_lock:
             await self.connect()
 
             if self._reader is None or self._writer is None:
-                raise ScpiCommunicationError(
-                    "SCPI connection was not initialized"
-                )
+                raise ScpiCommunicationError("SCPI connection was not initialized")
 
             payload = f"{normalized_command}\n".encode("ascii")
 
@@ -255,15 +246,13 @@ class ScpiTcpClient:
             except TimeoutError as exc:
                 await self.close()
                 raise ScpiCommunicationError(
-                    f"Timed out waiting for response to "
-                    f"{normalized_command!r}"
+                    f"Timed out waiting for response to {normalized_command!r}"
                 ) from exc
 
             except (ConnectionError, OSError) as exc:
                 await self.close()
                 raise ScpiCommunicationError(
-                    f"SCPI communication failed for "
-                    f"{normalized_command!r}: {exc}"
+                    f"SCPI communication failed for {normalized_command!r}: {exc}"
                 ) from exc
 
             if not raw_response:
@@ -286,7 +275,7 @@ class ScpiTcpClient:
 
             return response
 
-    async def __aenter__(self) -> ScpiTcpClient:
+    async def __aenter__(self) -> Self:
         await self.connect()
         return self
 
@@ -362,10 +351,7 @@ async def collect_can_messages(
             if message is None:
                 continue
 
-            if (
-                arbitration_id is not None
-                and message.arbitration_id != arbitration_id
-            ):
+            if arbitration_id is not None and message.arbitration_id != arbitration_id:
                 continue
 
             sample = CanSample(
@@ -465,7 +451,6 @@ async def poll_scpi_instrument(
     except asyncio.CancelledError:
         logger.info("SCPI polling service was cancelled")
         raise
-
 
     finally:
         logger.info(
